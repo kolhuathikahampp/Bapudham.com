@@ -1,0 +1,9 @@
+{
+  "name": "बापूधाम पशुपालक ऐप",
+  "short_name": "बापूधाम",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#dff1ff",
+  "theme_color": "#0a2a86"
+}
