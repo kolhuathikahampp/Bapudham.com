@@ -190,6 +190,10 @@
     if(!navigator.onLine||!auth.currentUser){alert('हटाने के लिए इंटरनेट और लॉगिन ज़रूरी है।');return}
     if(!confirm(x.period+' का भुगतान सभी किसानों से हटाएँ?'))return;
     const key=pkey(x.period),lists=all.filter(y=>pkey(y.period)===key);
+    const wait=document.createElement('div');
+    wait.style.cssText='position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.75);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-size:20px;padding:24px';
+    wait.textContent='हट रहा है… रुकिए, पेज बंद न करें';
+    document.body.appendChild(wait);
     try{
       // सभी किसानों के रिकॉर्ड और इस अवधि की हर PDF एक साथ हटें
       const ops=[];
@@ -214,8 +218,11 @@
       tx.oncomplete=()=>renderAdmin();
       alert(x.period+' हट गया। '+farmers+' किसानों के रिकॉर्ड से हटाया गया।');
     }catch(e){alert('नहीं हटा। कारण: '+(e.code||e.message))}
+    finally{wait.remove()}
   }
   if(page){
+    const ver=document.createElement('p');ver.textContent='संस्करण 11';ver.style.cssText='text-align:center;font-size:12px;opacity:.6';
+    document.querySelector('main').appendChild(ver);
     const counts=window.renderAdmin;
     window.renderAdmin=async function(){
       await counts();

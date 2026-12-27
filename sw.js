@@ -1,7 +1,7 @@
-const CACHE='bapudham-v10';
+const CACHE='bapudham-v11';
 const FB='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
 const PDF='https://cdnjs.cloudflare.com/ajax/libs/';
-const FILES=['./','index.html','admin.html','firebase-config.js','cloud.js','manifest.json','icon-192.png','icon-512.png',
+const FILES=['./','index.html','admin.html','firebase-config.js','cloud.js','cloud.js?v=11','manifest.json','icon-192.png','icon-512.png',
   FB+'app-compat.js',FB+'auth-compat.js',FB+'firestore-compat.js',
   PDF+'pdf.js/3.11.174/pdf.min.js',PDF+'pdf.js/3.11.174/pdf.worker.min.js',PDF+'pdf-lib/1.17.1/pdf-lib.min.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
@@ -11,7 +11,7 @@ self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
   const own=u.origin===location.origin;
   if(!own&&!FILES.includes(u.href))return;
-  const net=()=>fetch(e.request).then(r=>{if(r.ok){const c=r.clone();caches.open(CACHE).then(x=>x.put(e.request,c))}return r});
+  const net=()=>fetch(e.request,own?{cache:'no-cache'}:undefined).then(r=>{if(r.ok){const c=r.clone();caches.open(CACHE).then(x=>x.put(e.request,c))}return r});
   // अपनी फ़ाइलें: पहले नेट; लाइब्रेरी: पहले कैश
   e.respondWith(own?net().catch(()=>caches.match(e.request,{ignoreSearch:true})):caches.match(e.request).then(h=>h||net()));
 });
