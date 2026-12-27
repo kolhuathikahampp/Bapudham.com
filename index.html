@@ -169,8 +169,8 @@ $('b').onclick = function () {
 function money(v){return '₹'+Number(v||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function periodKey(p){
-  const m=String(p||'').match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/);
-  return m?Number(m[3])*10000+Number(m[2])*100+Number(m[1]):0;
+  const m=String(p||'').match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4}|\d{2})/);
+  return m?(Number(m[3])%100+2000)*10000+Number(m[2])*100+Number(m[1]):0;
 }
 function lookup(){
   const s=$('s').value.trim(),out=$('result');
@@ -179,11 +179,11 @@ function lookup(){
   if(!found.length){out.innerHTML='<p class="note">कोई रिकॉर्ड नहीं मिला</p>';return}
   const by=new Map();
   const one=new Map();
-  for(const r of found){const d=String(r.period||'').match(/\d+/g);one.set(String(r.memberCode).slice(-4)+'|'+(d?d.map(Number).join('-'):String(r.period).trim().toLowerCase()),r)}
+  for(const r of found){const d=String(r.period||'').match(/\d+/g);one.set(String(r.memberCode).slice(-4)+'|'+(d?d.map(n=>n.length===4?n%100:+n).join('-'):String(r.period).trim().toLowerCase()),r)}
   for(const r of one.values()){const k=String(r.memberCode).slice(-4);if(!by.has(k))by.set(k,[]);by.get(k).push(r)}
   out.innerHTML=[...by].map(([code,rows])=>{
     const c=String(code).slice(-4);
-    rows.sort((a,b)=>periodKey(b.period)-periodKey(a.period));
+    rows.sort((a,b)=>periodKey(a.period)-periodKey(b.period));
     return `<h2 class="who">${esc(M[c]||rows[0].name)} (${esc(c)})</h2>`+rows.map(r=>`<div class="pay"><h3>${esc(String(r.period||'').replace(/\bto\b/i,'से'))}</h3><dl><dt>पाली</dt><dd>${esc(r.shifts)}</dd><dt>दूध</dt><dd>${Number(r.qty||0).toFixed(2)} लीटर</dd><dt>दूध की राशि</dt><dd>${money(r.milk)}</dd><dt>भुगतान</dt><dd class="net">${money(r.net)}</dd></dl></div>`).join('');
   }).join('');
 }

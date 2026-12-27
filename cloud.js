@@ -38,9 +38,8 @@
     try{
       const snap=await col.get(),cloud=[];
       snap.forEach(d=>cloud.push(...Object.values(d.data().records||{})));
-      const have=new Set(cloud.map(rid)),extra=records.filter(r=>!have.has(rid(r)));
-      merge(cloud);
-      if(extra.length&&!snap.metadata.fromCache)Cloud.push(extra);
+      if(!snap.metadata.fromCache)records=[];
+      merge(cloud.concat(pending()));
       say(snap.metadata.fromCache?'ऑफ़लाइन: इंटरनेट आने पर सिंक होगा।':'क्लाउड से सिंक हो गया।');
       if(window.renderAdmin)renderAdmin();
     }catch(e){say('सिंक नहीं हुआ। यह खाता एडमिन है या नहीं, जाँचें।')}
@@ -53,7 +52,10 @@
     const sec=$id('pdfFile').closest('section')||$id('pdfFile').parentNode;
     const card=document.createElement('section');card.className='card';
     card.innerHTML='<h2>📱 मोबाइल नंबर बदलने के अनुरोध</h2><div></div><p></p><button type="button" class="sec">लॉगआउट</button><h3>WhatsApp नंबर (जिस पर संदेश जाएगा)</h3><input type="tel" maxlength="10" inputmode="numeric"><button type="button">नंबर सेव करें</button>';
-    card.id='requests';
+    card.id='requests';card.hidden=location.hash!=='#requests';
+    const logo=document.querySelectorAll('header .head img')[1];
+    logo.style.cursor='pointer';
+    logo.onclick=()=>{card.hidden=!card.hidden;if(!card.hidden)card.scrollIntoView()};
     const [,list,status,out,,wa,save]=card.children;msg=status;
     const conf=db.collection('settings').doc('app');
     save.onclick=()=>{
@@ -64,6 +66,7 @@
     };
     conf.onSnapshot(d=>{wa.value=(d.exists?d.data().wa:'919065526302').slice(2)},()=>{});
     sec.parentNode.insertBefore(card,sec);
+    msg=document.createElement('p');sec.parentNode.insertBefore(msg,sec);
     out.onclick=()=>auth.signOut();
     $id('loginBtn').onclick=()=>{
       const pw=$id('loginPw'),m=$id('loginMsg');
@@ -120,7 +123,9 @@
       if(!/^\d{1,15}$/.test(s))return;
       try{
         const d=await col.doc(code4(s)).get();
-        if(d.exists&&document.getElementById('s').value.trim()===s){merge(Object.values(d.data().records||{}));local()}
+        if(document.getElementById('s').value.trim()!==s)return;
+        if(!d.metadata.fromCache)records=records.filter(r=>+code4(r.memberCode)!==+s.slice(-4));
+        merge(d.exists?Object.values(d.data().records||{}):[]);local()
       }catch(e){}
     };
   }
@@ -148,28 +153,74 @@
   const saveLocal=window.savePdfArchive;
   window.savePdfArchive=async function(file,meta){await saveLocal(file,meta);uploadPdfs()};
 
-  async function openCloudPdf(id,info,btn){
-    btn.disabled=true;
-    try{
-      const got=[];
-      for(let i=0;i<info.parts;i++)got.push((await pdfs.doc(id).collection('parts').doc(String(i)).get()).data().b.toUint8Array());
-      const out=await pipe(new Blob(got),new DecompressionStream('gzip'));
-      const a=document.createElement('a'),u=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));
-      a.href=u;a.download=info.fileName;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);
-    }catch(e){alert('PDF नहीं खुली। इंटरनेट जाँचें।')}
-    btn.disabled=false;
+  // प्रबंधक: पेमेंट लिस्ट देखें / डाउनलोड / हटाएँ, तारीख के क्रम में
+  const pkey=p=>{const d=String(p||'').match(/\d+/g);return d?d.map(n=>n.length===4?n%100:+n).join('-'):String(p||'').trim().toLowerCase()};
+  async function cloudBlob(x){
+    const got=[];
+    for(let i=0;i<x.parts;i++)got.push((await pdfs.doc(x.id).collection('parts').doc(String(i)).get()).data().b.toUint8Array());
+    return new Blob([await pipe(new Blob(got),new DecompressionStream('gzip'))],{type:'application/pdf'});
   }
-  const pay=document.getElementById('pay');
-  if(pay){
-    const list=document.createElement('div');pay.appendChild(list);
-    pdfs.orderBy('importedAt','desc').onSnapshot(snap=>{
-      list.innerHTML=snap.empty?'':'<h2>पेमेंट लिस्ट</h2>';
-      snap.forEach(d=>{
-        const btn=document.createElement('button');
-        btn.type='button';btn.className='grey';btn.textContent='⬇️ '+d.data().period;
-        btn.onclick=()=>openCloudPdf(d.id,d.data(),btn);
-        list.appendChild(btn);
-      });
-    },()=>{});
+  const blobOf=x=>x.blob?Promise.resolve(x.blob):cloudBlob(x);
+  async function view(x){
+    const o=document.createElement('div');
+    o.style.cssText='position:fixed;inset:0;z-index:998;background:#fff;overflow:auto;padding:8px';
+    o.innerHTML='<button type="button" style="position:sticky;top:0;width:100%">⬅ बंद करें</button><p>खुल रही है…</p>';
+    const [close,note]=o.children;close.onclick=()=>o.remove();document.body.appendChild(o);
+    try{
+      const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await (await blobOf(x)).arrayBuffer())}).promise;
+      for(let p=1;p<=pdf.numPages&&o.isConnected;p++){
+        const page=await pdf.getPage(p),vp=page.getViewport({scale:2}),c=document.createElement('canvas');
+        c.width=vp.width;c.height=vp.height;c.style.cssText='width:100%;border-bottom:2px solid #ccc';
+        o.appendChild(c);await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+      }
+      note.remove();
+    }catch(e){note.textContent='लिस्ट नहीं खुली। इंटरनेट जाँचें।'}
+  }
+  async function save(x){
+    try{
+      const a=document.createElement('a'),u=URL.createObjectURL(await blobOf(x));
+      a.href=u;a.download=x.fileName;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);
+    }catch(e){say('डाउनलोड नहीं हुई।')}
+  }
+  async function removeList(x,all){
+    if(!navigator.onLine||!auth.currentUser){alert('हटाने के लिए इंटरनेट और लॉगिन ज़रूरी है।');return}
+    if(!confirm(x.period+' वाली लिस्ट हटाएँ?'))return;
+    try{
+      const key=pkey(x.period),same=all.filter(y=>y.id!==x.id&&pkey(y.period)===key);
+      // इसी अवधि की दूसरी लिस्ट न हो तो भुगतान रिकॉर्ड भी हटें
+      if(!same.length){
+        for(const d of (await col.get({source:'server'})).docs){
+          for(const [k,r] of Object.entries(d.data().records||{}))
+            if(pkey(r.period)===key)await d.ref.update(new firebase.firestore.FieldPath('records',k),firebase.firestore.FieldValue.delete());
+        }
+        records=records.filter(r=>pkey(r.period)!==key);
+        localStorage.setItem(KEY,JSON.stringify(records));
+        localStorage.setItem(PKEY,JSON.stringify(pending().filter(r=>pkey(r.period)!==key)));
+      }
+      const ref=pdfs.doc(x.id),b=db.batch();
+      (await ref.collection('parts').get({source:'server'})).forEach(p=>b.delete(p.ref));
+      b.delete(ref);await b.commit();
+      const local=await openPdfDb();
+      local.transaction(DB_STORE,'readwrite').objectStore(DB_STORE).delete(x.id).transaction.oncomplete=()=>renderAdmin();
+      say('लिस्ट हट गई।');
+    }catch(e){say('पूरी तरह नहीं हटी। इंटरनेट जाँच कर दोबारा करें।')}
+  }
+  if(page){
+    const counts=window.renderAdmin;
+    window.renderAdmin=async function(){
+      await counts();
+      const map=new Map();
+      try{(await pdfs.get()).forEach(d=>map.set(d.id,{id:d.id,...d.data()}))}catch(e){}
+      try{for(const x of await getPdfArchive())map.set(x.id,{...map.get(x.id),...x})}catch(e){}
+      const items=[...map.values()].sort((a,b)=>periodKey(a.period)-periodKey(b.period)),box=$id('pdfArchive');
+      box.innerHTML=items.length?'':'<p class="muted">कोई लिस्ट नहीं है</p>';
+      for(const x of items){
+        const row=document.createElement('div');row.className='row';
+        row.innerHTML=`<div><b>${esc(x.period)}</b><small>${esc(x.count)} रिकॉर्ड</small></div><button type="button">👁 देखें</button><button type="button" class="sec">⬇️</button><button type="button" class="red">हटाएँ</button>`;
+        const [,v,dl,del]=row.children;
+        v.onclick=()=>view(x);dl.onclick=()=>save(x);del.onclick=()=>removeList(x,items);
+        box.appendChild(row);
+      }
+    };
   }
 })();
