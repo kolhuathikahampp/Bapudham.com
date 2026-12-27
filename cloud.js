@@ -154,7 +154,11 @@
   window.savePdfArchive=async function(file,meta){await saveLocal(file,meta);uploadPdfs()};
 
   // प्रबंधक: पेमेंट लिस्ट देखें / डाउनलोड / हटाएँ, तारीख के क्रम में
-  const pkey=p=>{const d=String(p||'').match(/\d+/g);return d?d.map(n=>n.length===4?n%100:+n).join('-'):String(p||'').trim().toLowerCase()};
+  const pkey=p=>{
+    const s=String(p||'').replace('अवधि नहीं मिली','').trim();
+    const d=s.match(/\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}/g);
+    return d?d.slice(0,2).map(x=>x.split(/[.\/-]/).map((n,i)=>i===2?+n%100:+n).join('-')).join('_'):s.toLowerCase();
+  };
   async function cloudBlob(x){
     const got=[];
     for(let i=0;i<x.parts;i++)got.push((await pdfs.doc(x.id).collection('parts').doc(String(i)).get()).data().b.toUint8Array());
@@ -184,27 +188,32 @@
   }
   async function removeList(x,all){
     if(!navigator.onLine||!auth.currentUser){alert('हटाने के लिए इंटरनेट और लॉगिन ज़रूरी है।');return}
-    if(!confirm(x.period+' वाली लिस्ट हटाएँ?'))return;
+    if(!confirm(x.period+' का भुगतान सभी किसानों से हटाएँ?'))return;
+    const key=pkey(x.period),lists=all.filter(y=>pkey(y.period)===key);
     try{
-      const key=pkey(x.period),same=all.filter(y=>y!==x&&pkey(y.period)===key);
-      // इसी अवधि की दूसरी लिस्ट न हो तो भुगतान रिकॉर्ड भी हटें
-      if(!same.length){
-        for(const d of (await col.get({source:'server'})).docs){
-          for(const [k,r] of Object.entries(d.data().records||{}))
-            if(pkey(r.period)===key)await d.ref.update(new firebase.firestore.FieldPath('records',k),firebase.firestore.FieldValue.delete());
-        }
-        records=records.filter(r=>pkey(r.period)!==key);
-        localStorage.setItem(KEY,JSON.stringify(records));
-        localStorage.setItem(PKEY,JSON.stringify(pending().filter(r=>pkey(r.period)!==key)));
+      // सभी किसानों के रिकॉर्ड और इस अवधि की हर PDF एक साथ हटें
+      const ops=[];
+      (await col.get({source:'server'})).forEach(d=>{
+        const old=Object.entries(d.data().records||{}),keep=old.filter(([,r])=>pkey(r.period)!==key);
+        if(keep.length===old.length)return;
+        ops.push(b=>keep.length?b.update(d.ref,{records:Object.fromEntries(keep)}):b.delete(d.ref));
+      });
+      const farmers=ops.length;
+      for(const y of lists){
+        if(!y.id)continue;
+        const ref=pdfs.doc(y.id);
+        (await ref.collection('parts').get({source:'server'})).forEach(p=>ops.push(b=>b.delete(p.ref)));
+        ops.push(b=>b.delete(ref));
       }
-      if(x.onlyRecords){say('रिकॉर्ड हट गए।');return renderAdmin()}
-      const ref=pdfs.doc(x.id),b=db.batch();
-      (await ref.collection('parts').get({source:'server'})).forEach(p=>b.delete(p.ref));
-      b.delete(ref);await b.commit();
-      const local=await openPdfDb();
-      local.transaction(DB_STORE,'readwrite').objectStore(DB_STORE).delete(x.id).transaction.oncomplete=()=>renderAdmin();
-      say('लिस्ट हट गई।');
-    }catch(e){say('पूरी तरह नहीं हटी। इंटरनेट जाँच कर दोबारा करें।')}
+      for(let i=0;i<ops.length;i+=400){const b=db.batch();ops.slice(i,i+400).forEach(f=>f(b));await b.commit()}
+      records=records.filter(r=>pkey(r.period)!==key);
+      localStorage.setItem(KEY,JSON.stringify(records));
+      localStorage.setItem(PKEY,JSON.stringify(pending().filter(r=>pkey(r.period)!==key)));
+      const local=await openPdfDb(),tx=local.transaction(DB_STORE,'readwrite');
+      (await getPdfArchive()).forEach(y=>{if(pkey(y.period)===key)tx.objectStore(DB_STORE).delete(y.id)});
+      tx.oncomplete=()=>renderAdmin();
+      alert(x.period+' हट गया। '+farmers+' किसानों के रिकॉर्ड से हटाया गया।');
+    }catch(e){alert('नहीं हटा। कारण: '+(e.code||e.message))}
   }
   if(page){
     const counts=window.renderAdmin;
