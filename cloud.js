@@ -186,7 +186,7 @@
     if(!navigator.onLine||!auth.currentUser){alert('हटाने के लिए इंटरनेट और लॉगिन ज़रूरी है।');return}
     if(!confirm(x.period+' वाली लिस्ट हटाएँ?'))return;
     try{
-      const key=pkey(x.period),same=all.filter(y=>y.id!==x.id&&pkey(y.period)===key);
+      const key=pkey(x.period),same=all.filter(y=>y!==x&&pkey(y.period)===key);
       // इसी अवधि की दूसरी लिस्ट न हो तो भुगतान रिकॉर्ड भी हटें
       if(!same.length){
         for(const d of (await col.get({source:'server'})).docs){
@@ -197,6 +197,7 @@
         localStorage.setItem(KEY,JSON.stringify(records));
         localStorage.setItem(PKEY,JSON.stringify(pending().filter(r=>pkey(r.period)!==key)));
       }
+      if(x.onlyRecords){say('रिकॉर्ड हट गए।');return renderAdmin()}
       const ref=pdfs.doc(x.id),b=db.batch();
       (await ref.collection('parts').get({source:'server'})).forEach(p=>b.delete(p.ref));
       b.delete(ref);await b.commit();
@@ -212,12 +213,20 @@
       const map=new Map();
       try{(await pdfs.get()).forEach(d=>map.set(d.id,{id:d.id,...d.data()}))}catch(e){}
       try{for(const x of await getPdfArchive())map.set(x.id,{...map.get(x.id),...x})}catch(e){}
+      const have=new Set([...map.values()].map(x=>pkey(x.period)));
+      for(const r of records){
+        const k=pkey(r.period);
+        if(have.has(k))continue;
+        have.add(k);
+        map.set('rec:'+k,{period:r.period,count:records.filter(y=>pkey(y.period)===k).length,onlyRecords:true});
+      }
       const items=[...map.values()].sort((a,b)=>periodKey(a.period)-periodKey(b.period)),box=$id('pdfArchive');
       box.innerHTML=items.length?'':'<p class="muted">कोई लिस्ट नहीं है</p>';
       for(const x of items){
         const row=document.createElement('div');row.className='row';
         row.innerHTML=`<div><b>${esc(x.period)}</b><small>${esc(x.count)} रिकॉर्ड</small></div><button type="button">👁 देखें</button><button type="button" class="sec">⬇️</button><button type="button" class="red">हटाएँ</button>`;
         const [,v,dl,del]=row.children;
+        if(x.onlyRecords)v.hidden=dl.hidden=true;
         v.onclick=()=>view(x);dl.onclick=()=>save(x);del.onclick=()=>removeList(x,items);
         box.appendChild(row);
       }

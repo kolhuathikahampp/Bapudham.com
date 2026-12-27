@@ -129,7 +129,7 @@ function periodKey(p){
 }
 /* प्रबंधक */
 function parseLine(line,period){
-  const m=line.match(/^\s*(\d{10,})\s+(.+?)\s+(\d{1,3})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+([\d.]+)\s+([\d.]+)\s+([\d,]+\.\d{2})\s+\S+\s+\S+/);
+  const m=line.match(/^\s*(\d{10,})\s+(.+?)\s+(\d{1,3})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+([\d.]+)\s+([\d.]+)\s+([\d,]+\.\d{2})(?:\s+\S+){0,2}/);
   if(!m)return null;
   const n=x=>Number(x.replace(/,/g,''));
   return {memberCode:m[1],name:m[2].trim(),shifts:n(m[3]),qty:n(m[4]),milk:n(m[5]),deduction:n(m[6])+n(m[7]),fat:n(m[8]),snf:n(m[9]),net:n(m[10]),period,mpp:'41003'};
@@ -175,22 +175,21 @@ async function importPdf(){
     const srcBytes=await f.arrayBuffer();
     const data=new Uint8Array(srcBytes.slice(0)),pdf=await pdfjsLib.getDocument({data}).promise;
     const keepPages=[];
-    let activeMpp=false,has41003=false,parsed=[],period=document.getElementById('period').value.trim();
+    let activeMpp=false,has41003=false,parsed=[],missed=[],period=document.getElementById('period').value.trim();
     for(let p=1;p<=pdf.numPages;p++){
-      const page=await pdf.getPage(p),content=await page.getTextContent(),rows=new Map();
-      for(const item of content.items){
-        const y=Math.round(item.transform[5]);
-        if(!rows.has(y))rows.set(y,[]);
-        rows.get(y).push(item);
+      const page=await pdf.getPage(p),content=await page.getTextContent(),rows=[];
+      for(const item of [...content.items].filter(x=>x.str.trim()).sort((a,b)=>b.transform[5]-a.transform[5])){
+        const y=item.transform[5],last=rows[rows.length-1];
+        if(last&&last.y-y<=3)last.items.push(item);else rows.push({y,items:[item]});
       }
-      const pageText=[...rows.entries()].sort((a,b)=>b[0]-a[0]).map(([y,items])=>items.map(x=>x.str).join(' ')).join('\n');
+      const pageText=rows.map(r=>r.items.sort((a,b)=>a.transform[4]-b.transform[4]).map(x=>x.str).join(' ')).join('\n');
       const mppHeader=pageText.match(/MPP\s*Code\s*:\s*(\d+)/i);
       if(mppHeader)activeMpp=mppHeader[1]==='41003';
       if(activeMpp){
         has41003=true;
         keepPages.push(p-1);
         if(!period)period=(pageText.match(/MILK BILL PAYMENT REGISTER FOR THE PERIOD OF\s*([^\n]+)/i)||[])[1]||'';
-        for(const line of pageText.split(/\n/)){const r=parseLine(line,period);if(r)parsed.push(r)}
+        for(const line of pageText.split(/\n/)){const r=parseLine(line,period);if(r)parsed.push(r);else{const c=line.match(/^\s*(\d{10,})\s/);if(c)missed.push(c[1].slice(-4))}}
       }
     }
     if(!has41003){status.textContent='इस पीडीएफ में एमपीपी कोड 41003 नहीं मिला। पीडीएफ सेव नहीं की गई।';return}
@@ -209,7 +208,7 @@ async function importPdf(){
     const kolhuaBlob=new Blob([outBytes],{type:'application/pdf'});
     const baseName=(f.name||'payment-register').replace(/\.pdf$/i,'');
     await savePdfArchive(kolhuaBlob,{id:archiveId,fileName:baseName+'-KOLHUA-41003.pdf',importedAt:Date.now(),period:period||'अवधि नहीं मिली',count:parsed.length,mpp:'41003'});
-    status.textContent=`सफल: ${parsed.length} किसान रिकॉर्ड पढ़े गए। कुल सेव रिकॉर्ड: ${records.length}। कोल्हुआ ठिकहाँ के ${keepPages.length} पेज पीडीएफ में सेव किए गए।`;
+    status.textContent=`सफल: ${parsed.length} किसान रिकॉर्ड पढ़े गए। कुल सेव रिकॉर्ड: ${records.length}। कोल्हुआ ठिकहाँ के ${keepPages.length} पेज पीडीएफ में सेव किए गए।`+(missed.length?` ⚠️ ${missed.length} लाइन नहीं पढ़ी गईं, कोड: ${missed.join(', ')}`:'');
     fileInput.value='';document.getElementById('period').value='';
     await renderAdmin();
   }catch(e){status.textContent='पीडीएफ पढ़ने/सेव करने में समस्या हुई।'}
