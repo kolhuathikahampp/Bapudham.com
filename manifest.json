@@ -1,9 +1,20 @@
 {
-  "name": "बापूधाम पशुपालक ऐप",
-  "short_name": "बापूधाम",
-  "start_url": "./",
-  "scope": "./",
-  "display": "standalone",
-  "background_color": "#dff1ff",
-  "theme_color": "#0a2a86"
+ "name": "बापूधाम दूध केंद्र",
+ "short_name": "बापूधाम",
+ "start_url": "index.html",
+ "display": "standalone",
+ "background_color": "#ffffff",
+ "theme_color": "#ffffff",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
 }
