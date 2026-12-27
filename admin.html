@@ -194,6 +194,7 @@ async function importPdf(){
     }
     if(!has41003){status.textContent='इस पीडीएफ में एमपीपी कोड 41003 नहीं मिला। पीडीएफ सेव नहीं की गई।';return}
     if(!parsed.length){status.textContent='एमपीपी 41003 मिला, लेकिन किसान रिकॉर्ड नहीं पढ़ पाए। पीडीएफ सेव नहीं की गई।';return}
+    if(window.Cloud&&Cloud.has&&await Cloud.has(parsed[0].period)){status.textContent=`${parsed[0].period} की PDF पहले से अपलोड है। दोबारा डालनी हो तो पहले उसे हटाएँ।`;return}
     const map=new Map(records.map(r=>[r.memberCode+'|'+r.period,r]));
     for(const r of parsed)map.set(r.memberCode+'|'+r.period,r);
     records=[...map.values()];
@@ -262,7 +263,7 @@ renderAdmin();
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="cloud.js?v=11"></script>
+<script src="cloud.js?v=12"></script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});</script>
 <script>if(!window.firebase)document.getElementById('loginMsg').textContent='पहली बार लॉगिन के लिए इंटरनेट चालू करके पेज दोबारा खोलें।';</script>
 </body>

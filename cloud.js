@@ -213,15 +213,29 @@
       records=records.filter(r=>pkey(r.period)!==key);
       localStorage.setItem(KEY,JSON.stringify(records));
       localStorage.setItem(PKEY,JSON.stringify(pending().filter(r=>pkey(r.period)!==key)));
-      const local=await openPdfDb(),tx=local.transaction(DB_STORE,'readwrite');
-      (await getPdfArchive()).forEach(y=>{if(pkey(y.period)===key)tx.objectStore(DB_STORE).delete(y.id)});
-      tx.oncomplete=()=>renderAdmin();
+      const olds=(await getPdfArchive()).filter(y=>pkey(y.period)===key);
+      const local=await openPdfDb();
+      await new Promise((ok,no)=>{
+        const tx=local.transaction(DB_STORE,'readwrite');
+        olds.forEach(y=>tx.objectStore(DB_STORE).delete(y.id));
+        tx.oncomplete=ok;tx.onerror=()=>no(tx.error);
+      });
+      await renderAdmin();
       alert(x.period+' हट गया। '+farmers+' किसानों के रिकॉर्ड से हटाया गया।');
     }catch(e){alert('नहीं हटा। कारण: '+(e.code||e.message))}
     finally{wait.remove()}
   }
+  // एक अवधि की एक ही PDF
+  window.Cloud.has=async p=>{
+    const key=pkey(p);
+    if(!key)return false;
+    let list=[];
+    try{(await pdfs.get()).forEach(d=>list.push(d.data()))}catch(e){}
+    try{list=list.concat(await getPdfArchive())}catch(e){}
+    return list.some(x=>pkey(x.period)===key);
+  };
   if(page){
-    const ver=document.createElement('p');ver.textContent='संस्करण 11';ver.style.cssText='text-align:center;font-size:12px;opacity:.6';
+    const ver=document.createElement('p');ver.textContent='संस्करण 12';ver.style.cssText='text-align:center;font-size:12px;opacity:.6';
     document.querySelector('main').appendChild(ver);
     const counts=window.renderAdmin;
     window.renderAdmin=async function(){
