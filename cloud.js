@@ -52,8 +52,17 @@
   if(page){
     const sec=$id('pdfFile').closest('section')||$id('pdfFile').parentNode;
     const card=document.createElement('section');card.className='card';
-    card.innerHTML='<h2>📱 मोबाइल नंबर बदलने के अनुरोध</h2><div></div><p></p><button type="button" class="sec">लॉगआउट</button>';
-    const [,list,status,out]=card.children;msg=status;
+    card.innerHTML='<h2>📱 मोबाइल नंबर बदलने के अनुरोध</h2><div></div><p></p><button type="button" class="sec">लॉगआउट</button><h3>WhatsApp नंबर (जिस पर संदेश जाएगा)</h3><input type="tel" maxlength="10" inputmode="numeric"><button type="button">नंबर सेव करें</button>';
+    card.id='requests';
+    const [,list,status,out,,wa,save]=card.children;msg=status;
+    const conf=db.collection('settings').doc('app');
+    save.onclick=()=>{
+      const n=wa.value.trim();
+      if(!/^[6-9]\d{9}$/.test(n)){say('सही 10 अंक का नंबर लिखें');return}
+      say('सेव हो रहा है…');
+      conf.set({wa:'91'+n}).then(()=>say('WhatsApp नंबर सेव हो गया।')).catch(()=>say('सेव नहीं हुआ। rules Publish करें।'));
+    };
+    conf.onSnapshot(d=>{wa.value=(d.exists?d.data().wa:'919065526302').slice(2)},()=>{});
     sec.parentNode.insertBefore(card,sec);
     out.onclick=()=>auth.signOut();
     $id('loginBtn').onclick=()=>{
@@ -71,6 +80,7 @@
       list.innerHTML='';
       if(!ok)return;
       syncAll();
+      if(location.hash==='#requests')card.scrollIntoView();
       stop=db.collection('requests').orderBy('at','desc').limit(100).onSnapshot(snap=>{
         list.innerHTML=snap.empty?'<p>अभी कोई अनुरोध नहीं है</p>':'';
         snap.forEach(d=>{
@@ -84,6 +94,10 @@
       },()=>list.innerHTML='<p>अनुरोध नहीं खुले। rules दोबारा Publish करें।</p>');
     });
   }
+
+  if($id('b'))db.collection('settings').doc('app').onSnapshot(d=>{
+    if(d.exists&&/^91\d{10}$/.test(d.data().wa))localStorage.setItem('bapudham_wa',d.data().wa);
+  },()=>{});
 
   // किसान का नंबर बदलने का अनुरोध: WhatsApp के साथ एक कॉपी Firebase पर
   const send=$id('b');

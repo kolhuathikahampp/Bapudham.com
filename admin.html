@@ -114,8 +114,9 @@ body.full{overflow:hidden}
 <script>
 var $ = function (i) { return document.getElementById(i); };
 if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-const KEY='bapudham_mpp41003_records_v1';
-const DB_NAME='bapudham_mpp41003_pdf_archive';
+const KEY='bapudham_mpp41003_records_v2';
+try{localStorage.removeItem('bapudham_mpp41003_records_v1');indexedDB.deleteDatabase('bapudham_mpp41003_pdf_archive')}catch(e){}
+const DB_NAME='bapudham_mpp41003_pdf_archive_v2';
 const DB_STORE='pdfs';
 let records=[];
 try{records=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
