@@ -1,7 +1,7 @@
-const CACHE='bapudham-v12';
+const CACHE='bapudham-v13';
 const FB='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
 const PDF='https://cdnjs.cloudflare.com/ajax/libs/';
-const FILES=['./','index.html','admin.html','firebase-config.js','cloud.js','cloud.js?v=12','manifest.json','icon-192.png','icon-512.png',
+const FILES=['./','index.html','admin.html','firebase-config.js','cloud.js','cloud.js?v=13','manifest.json','icon-192.png','icon-512.png',
   FB+'app-compat.js',FB+'auth-compat.js',FB+'firestore-compat.js',
   PDF+'pdf.js/3.11.174/pdf.min.js',PDF+'pdf.js/3.11.174/pdf.worker.min.js',PDF+'pdf-lib/1.17.1/pdf-lib.min.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));

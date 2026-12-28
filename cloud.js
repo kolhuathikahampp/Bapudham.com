@@ -235,7 +235,7 @@
     return list.some(x=>pkey(x.period)===key);
   };
   if(page){
-    const ver=document.createElement('p');ver.textContent='संस्करण 12';ver.style.cssText='text-align:center;font-size:12px;opacity:.6';
+    const ver=document.createElement('p');ver.textContent='संस्करण 13';ver.style.cssText='text-align:center;font-size:12px;opacity:.6';
     document.querySelector('main').appendChild(ver);
     const counts=window.renderAdmin;
     window.renderAdmin=async function(){
