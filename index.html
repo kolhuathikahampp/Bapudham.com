@@ -184,7 +184,7 @@ function lookup(){
   out.innerHTML=[...by].map(([code,rows])=>{
     const c=String(code).slice(-4);
     rows.sort((a,b)=>periodKey(a.period)-periodKey(b.period));
-    return `<h2 class="who">${esc(M[c]||rows[0].name)} (${esc(c)})</h2>`+rows.map(r=>`<div class="pay"><h3>${esc(String(r.period||'').replace(/\bto\b/i,'से'))}</h3><dl><dt>पाली</dt><dd>${esc(r.shifts)}</dd><dt>दूध</dt><dd>${Number(r.qty||0).toFixed(2)} लीटर</dd><dt>दूध की राशि</dt><dd>${money(r.milk)}</dd><dt>भुगतान</dt><dd class="net">${money(r.net)}</dd></dl></div>`).join('');
+    return `<h2 class="who">${esc(M[c]||rows[0].name)} (${esc(c)})</h2>`+rows.map(r=>`<div class="pay"><h3>${esc(String(r.period||'').replace(/\bto\b/i,'से'))}</h3><dl><dt>पाली</dt><dd>${esc(r.shifts)}</dd><dt>दूध</dt><dd>${Number(r.qty||0).toFixed(2)} लीटर</dd><dt>दूध की राशि</dt><dd>${money(r.milk)}</dd>${Number(r.deduction)>0?`<dt>${Number(r.deduction)>800?'बापूधाम दाना':'शेयर का पैसा'}</dt><dd>${money(r.deduction)}</dd>`:''}<dt>भुगतान</dt><dd class="net">${money(r.net)}</dd></dl></div>`).join('');
   }).join('');
 }
 $('s').onkeydown=e=>{if(e.key==='Enter')lookup()};

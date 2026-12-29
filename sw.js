@@ -1,4 +1,4 @@
-const CACHE='bapudham-v13';
+const CACHE='bapudham-v16';
 const FB='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
 const PDF='https://cdnjs.cloudflare.com/ajax/libs/';
 const FILES=['./','index.html','admin.html','firebase-config.js','cloud.js','cloud.js?v=13','manifest.json','icon-192.png','icon-512.png',
