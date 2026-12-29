@@ -82,7 +82,7 @@
       if(stop){stop();stop=null}
       list.innerHTML='';
       if(!ok)return;
-      syncAll();
+      syncAll().then(splitOld);
       if(location.hash==='#requests')card.scrollIntoView();
       stop=db.collection('requests').orderBy('at','desc').limit(100).onSnapshot(snap=>{
         list.innerHTML=snap.empty?'<p>अभी कोई अनुरोध नहीं है</p>':'';
@@ -234,8 +234,54 @@
     try{list=list.concat(await getPdfArchive())}catch(e){}
     return list.some(x=>pkey(x.period)===key);
   };
+  // सदस्य सूची: पासवर्ड एक बार, फिर एडमिन लॉगिन से अपने आप (फ़ाइलों में पासवर्ड नहीं रहता)
   if(page){
-    const ver=document.createElement('p');ver.textContent='संस्करण 13';ver.style.cssText='text-align:center;font-size:12px;opacity:.6';
+    const secret=db.collection('private').doc('memberpw'),manual=window.unlock;
+    const full=()=>members.length&&members[0].length>2;
+    const hideBtn=()=>{const b=document.querySelector('#open > button.sec');if(b)b.hidden=!!full()};
+    window.unlock=async function(){
+      const pw=$id('pw').value.trim();
+      await manual();
+      if(full()&&$id('pwErr').textContent!=='पासवर्ड गलत है'){hideBtn();if(auth.currentUser)secret.set({pw}).catch(()=>say('पासवर्ड याद नहीं रखा गया। rules Publish करें।'))}
+    };
+    auth.onAuthStateChanged(async u=>{
+      if(!u||u.email!==ADMIN){members=[];$id('list').innerHTML='';view(false);return}
+      try{
+        const d=await secret.get();
+        if(d.exists){$id('pw').value=d.data().pw;await manual();hideBtn()}
+      }catch(e){}
+    });
+  }
+  // पहले से अपलोड PDF दोबारा पढ़कर दाना और शेयर अलग करें
+  async function splitOld(){
+    const old=r=>r.dana===undefined&&Number(r.deduction)>0;
+    if(!navigator.onLine||!records.some(old))return;
+    try{
+      pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const fixed=[];
+      for(const d of (await pdfs.get()).docs){
+        const x={id:d.id,...d.data()},key=pkey(x.period);
+        const need=new Map(records.filter(r=>old(r)&&pkey(r.period)===key).map(r=>[r.memberCode,r]));
+        if(!need.size)continue;
+        say(x.period+': दाना और शेयर अलग किए जा रहे हैं…');
+        const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await (await cloudBlob(x)).arrayBuffer())}).promise;
+        for(let p=1;p<=pdf.numPages;p++){
+          const rows=[],items=(await (await pdf.getPage(p)).getTextContent()).items.filter(i=>i.str.trim()).sort((a,b)=>b.transform[5]-a.transform[5]);
+          for(const i of items){
+            const y=i.transform[5],last=rows[rows.length-1];
+            if(last&&last.y-y<=3)last.items.push(i);else rows.push({y,items:[i]});
+          }
+          for(const row of rows){
+            const n=parseLine(row.items.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' '),''),r=n&&need.get(n.memberCode);
+            if(r&&Math.abs(n.deduction-r.deduction)<0.01){fixed.push({...r,dana:n.dana,share:n.share});need.delete(n.memberCode)}
+          }
+        }
+      }
+      if(fixed.length){merge(fixed);Cloud.push(fixed);say(fixed.length+' रिकॉर्ड में दाना और शेयर अलग हो गए।')}
+    }catch(e){say('दाना और शेयर अलग नहीं हुए। इंटरनेट जाँचकर पेज दोबारा खोलें।')}
+  }
+  if(page){
+    const ver=document.createElement('p');ver.textContent='संस्करण 16';ver.style.cssText='text-align:center;font-size:12px;opacity:.6';
     document.querySelector('main').appendChild(ver);
     const counts=window.renderAdmin;
     window.renderAdmin=async function(){
@@ -250,7 +296,7 @@
         have.add(k);
         map.set('rec:'+k,{period:r.period,count:records.filter(y=>pkey(y.period)===k).length,onlyRecords:true});
       }
-      const items=[...map.values()].sort((a,b)=>periodKey(a.period)-periodKey(b.period)),box=$id('pdfArchive');
+      const items=[...map.values()].sort((a,b)=>periodKey(b.period)-periodKey(a.period)),box=$id('pdfArchive');
       box.innerHTML=items.length?'':'<p class="muted">कोई लिस्ट नहीं है</p>';
       for(const x of items){
         const row=document.createElement('div');row.className='row';

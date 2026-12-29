@@ -183,8 +183,8 @@ function lookup(){
   for(const r of one.values()){const k=String(r.memberCode).slice(-4);if(!by.has(k))by.set(k,[]);by.get(k).push(r)}
   out.innerHTML=[...by].map(([code,rows])=>{
     const c=String(code).slice(-4);
-    rows.sort((a,b)=>periodKey(a.period)-periodKey(b.period));
-    return `<h2 class="who">${esc(M[c]||rows[0].name)} (${esc(c)})</h2>`+rows.map(r=>`<div class="pay"><h3>${esc(String(r.period||'').replace(/\bto\b/i,'से'))}</h3><dl><dt>पाली</dt><dd>${esc(r.shifts)}</dd><dt>दूध</dt><dd>${Number(r.qty||0).toFixed(2)} लीटर</dd><dt>दूध की राशि</dt><dd>${money(r.milk)}</dd>${Number(r.deduction)>0?`<dt>${Number(r.deduction)>800?'बापूधाम दाना':'शेयर का पैसा'}</dt><dd>${money(r.deduction)}</dd>`:''}<dt>भुगतान</dt><dd class="net">${money(r.net)}</dd></dl></div>`).join('');
+    rows.sort((a,b)=>periodKey(b.period)-periodKey(a.period));
+    return `<h2 class="who">${esc(M[c]||rows[0].name)} (${esc(c)})</h2>`+rows.map(r=>`<div class="pay"><h3>${esc(String(r.period||'').replace(/\bto\b/i,'से'))}</h3><dl><dt>पाली</dt><dd>${esc(r.shifts)}</dd><dt>दूध</dt><dd>${Number(r.qty||0).toFixed(2)} लीटर</dd><dt>दूध की राशि</dt><dd>${money(r.milk)}</dd>${(r.dana===undefined?[[r.deduction>800?'बापूधाम दाना':'शेयर का पैसा',r.deduction]]:[['बापूधाम दाना',r.dana],['शेयर का पैसा',r.share]]).filter(x=>Number(x[1])>0).map(x=>`<dt>${x[0]}</dt><dd>${money(x[1])}</dd>`).join('')}<dt>भुगतान</dt><dd class="net">${money(r.net)}</dd></dl></div>`).join('');
   }).join('');
 }
 $('s').onkeydown=e=>{if(e.key==='Enter')lookup()};
@@ -194,7 +194,7 @@ function parseLine(line,period){
   const m=line.match(/^\s*(\d{10,})\s+(.+?)\s+(\d{1,3})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+([\d.]+)\s+([\d.]+)\s+([\d,]+\.\d{2})\s+\S+\s+\S+/);
   if(!m)return null;
   const n=x=>Number(x.replace(/,/g,''));
-  return {memberCode:m[1],name:m[2].trim(),shifts:n(m[3]),qty:n(m[4]),milk:n(m[5]),deduction:n(m[6])+n(m[7]),fat:n(m[8]),snf:n(m[9]),net:n(m[10]),period,mpp:'41003'};
+  return {memberCode:m[1],name:m[2].trim(),shifts:n(m[3]),qty:n(m[4]),milk:n(m[5]),deduction:n(m[6])+n(m[7]),dana:n(m[6]),share:n(m[7]),fat:n(m[8]),snf:n(m[9]),net:n(m[10]),period,mpp:'41003'};
 }
 function openPdfDb(){
   return new Promise((resolve,reject)=>{
@@ -312,6 +312,6 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 })();
 </script>
 <script src="firebase-config.js"></script>
-<script src="cloud.js?v=13"></script>
+<script src="cloud.js?v=16"></script>
 </body>
 </html>
